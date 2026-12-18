@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 const BANDE = {
   plugin: 'claude-toolbelt',
@@ -18,10 +18,10 @@ const USAGE = {
 const demarrer = async ($: any, on: any, stderr?: string, commande = 'python -m unittest') => {
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
   on('session.usage', () => ({ value: USAGE }))
-  on('clock.every', () => ({ value: { cancel: () => {} } }))
+  mock.clock(on)
   on('tool.call', () => ({ result: { stdout: '', stderr: stderr ?? '', interrupted: false } }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  if (stderr !== undefined) await $.tool.call({ tool: 'Bash', command })
+  if (stderr !== undefined) await $.tool.call({ tool: 'Bash', command: commande })
 }
 
 test('la carte montre les chiffres sur chaque surface, sans cache', async ($, on) => {
