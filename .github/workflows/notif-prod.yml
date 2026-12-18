@@ -1,0 +1,26 @@
+name: Notif prod
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  discord:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - env:
+          URL: ${{ secrets.DISCORD_WEBHOOK_PROD }}
+          AVANT: ${{ github.event.before }}
+        run: |
+          # Premier push de la branche (before = 000…) ou force-push : pas de point de départ fiable, on n'annonce rien.
+          if ! git merge-base --is-ancestor "$AVANT" "$GITHUB_SHA" 2>/dev/null; then
+            echo "::notice::Pas de point de départ fiable ($AVANT), aucune annonce."; exit 0
+          fi
+          # Sujets des commits feat: depuis la dernière prod (sujet seul : pas de trailer Co-Authored-By)
+          NOUVEAUTES=$(git log --no-merges --format='%s' "$AVANT..$GITHUB_SHA" | sed -nE 's/^feat(\([^)]*\))?!?: /- /p')
+          if [ -z "$NOUVEAUTES" ]; then echo "Aucun feat:, aucune annonce."; exit 0; fi
+          MSG="# Mise en prod"$'\n\n''`Nouvelles fonctionnalités`'$'\n'"$NOUVEAUTES"
+          jq -n --arg c "${MSG:0:1900}" '{content:$c, allowed_mentions:{parse:[]}}' | curl -fsS --retry 3 -H "Content-Type: application/json" -d @- "$URL"
