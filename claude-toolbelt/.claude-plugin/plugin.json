@@ -1,7 +1,7 @@
 {
   "name": "claude-toolbelt",
   "version": "0.1.2",
-  "description": "Bande au-dessus du prompt : contexte, cache, quota 5h et 7j",
+  "description": "Bande au-dessus du prompt : contexte, autocompact, quota 5h et 7j, tests",
   "author": { "name": "m27bay", "url": "https://github.com/m27bay" },
   "license": "MIT",
   "repository": "https://github.com/m27bay/claude-toolbelt",

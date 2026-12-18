@@ -21,7 +21,7 @@ Une bande affichée au-dessus du prompt, sur le terminal, le bureau, VS Code et 
 </picture>
 
 - **Contexte** : pourcentage de la fenêtre de contexte utilisée.
-- **Autocompact** : chemin parcouru vers le seuil d'auto-compaction (100 % = compaction). Masqué si l'auto-compaction est coupée.
+- **Autocompact** : part du seuil d'auto-compaction atteinte (100 % = la compaction se lance). Le seuil est relu toutes les 30 s, par une estimation locale qui n'envoie aucune requête. Masqué si l'auto-compaction est coupée.
 - **Quota 5 heures** et **quota hebdomadaire** : pourcentage consommé.
 - **Tests** : résultat de la dernière commande de tests lancée (`N tests réussis` ou `N échecs sur M tests`).
 
