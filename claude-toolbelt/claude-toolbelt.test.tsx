@@ -8,7 +8,7 @@ const BANDE = {
 
 const USAGE = {
   startedAt: 0,
-  context: { percent: 42, tokens: 84_000, window: 200_000 },
+  context: { percent: 42, tokens: 84_000, window: 200_000, breakdown: { autoCompactThreshold: 168_000 } },
   rateLimits: [
     { kind: 'five_hour', percentUsed: 75 },
     { kind: 'seven_day', percentUsed: 20 },
@@ -31,6 +31,7 @@ test('la carte montre les chiffres sur chaque surface, sans cache', async ($, on
     expect(await ui.find({ type: 'Text', text: 'Utilisation' })).toBeTruthy()
     expect(await ui.find({ type: 'Text', text: 'Tests pas encore lancés' })).toBeTruthy()
     expect((await ui.find({ type: 'Text', text: /contexte/ }))?.text).toContain('42%')
+    expect((await ui.find({ type: 'Text', text: /autocompact/ }))?.text).toContain('50%')
     expect(await ui.find({ type: 'Text', text: /Cache/ })).toBeFalsy()
     await ui.unmount()
   }
