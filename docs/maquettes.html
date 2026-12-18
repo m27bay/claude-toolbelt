@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>claude-toolbelt — maquettes de la bande</title>
+<style>
+  :root { --mono: "Cascadia Mono", Consolas, ui-monospace, monospace; --sans: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ecebe6; color: #2c2c2a; font: 15px/1.5 var(--sans); }
+  header.page { padding: 28px 40px 12px; position: sticky; top: 0; background: #ecebe6ee; backdrop-filter: blur(6px); z-index: 1; border-bottom: 1px solid #d6d4cc; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  header.page p { margin: 0 0 10px; color: #5f5e58; font-size: 14px; max-width: 100ch; }
+  .outils { display: flex; gap: 28px; flex-wrap: wrap; font-size: 14px; }
+  .outils fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 14px; align-items: center; }
+  .outils legend { float: left; font-weight: 600; margin-right: 6px; }
+  label { cursor: pointer; }
+  section { padding: 22px 40px; border-bottom: 1px solid #d6d4cc; }
+  h2 { font-size: 17px; margin: 0 0 2px; }
+  section > p { margin: 0 0 14px; color: #5f5e58; font-size: 14px; max-width: 100ch; }
+  /* Une colonne par surface, une ligne par thème. */
+  .grille { overflow-x: auto; }
+  table { border-collapse: separate; border-spacing: 0 14px; }
+  tbody th { padding-right: 14px; }
+  td + td { padding-left: 14px; }
+  thead th { font-size: 12px; color: #5f5e58; text-align: left; font-weight: 600; }
+  tbody th { font-size: 12px; color: #5f5e58; font-weight: 600; text-align: right; vertical-align: middle; }
+  td { vertical-align: top; padding: 0; }
+  .fond { background: var(--fond); color: var(--txt); padding: 14px 16px; border-radius: 8px; border: 1px solid #00000014; }
+
+  /* Fond de chaque surface, en clair et en sombre. */
+  .bureau.clair { --fond: #faf9f5; --bord: #d9d7cf; --txt: #2c2c2a; --dim: #73726c; }
+  .bureau.sombre { --fond: #262624; --bord: #4a4945; --txt: #e8e6dc; --dim: #9c9a92; }
+  .vscode.clair  { --fond: #f3f3f3; --bord: #d4d4d4; --txt: #3b3b3b; --dim: #717171; }
+  .vscode.sombre { --fond: #252526; --bord: #3c3c3c; --txt: #cccccc; --dim: #8b8b8b; }
+  .terminal.clair  { --fond: #ffffff; --bord: #b0b0b0; --txt: #1f1f1f; --dim: #767676; }
+  .terminal.sombre { --fond: #0c0c0c; --bord: #5a5a5a; --txt: #d4d4d4; --dim: #7f7f7f; }
+
+  body[data-theme="clair"] tr.sombre, body[data-theme="sombre"] tr.clair,
+  body.sans-bureau .bureau, body.sans-vscode .vscode, body.sans-terminal .terminal { display: none; }
+
+  .v { color: #1D9E75; } .o { color: #BA7517; } .r { color: #E24B4A; } .dim { color: var(--dim); }
+  b { font-weight: 700; }
+
+  /* La carte du mod : Box mono, bordure arrondie estompée, paddingLeft 1, paddingRight 3, colonne de 64 cases. */
+  .carte { display: inline-flex; align-items: center; gap: 2ch; border: 1px solid var(--bord); border-radius: 10px;
+           padding: 8px 3ch 8px 1ch; font: 13px/1.45 var(--mono); white-space: nowrap; }
+  .fleche { border: 1px solid var(--bord); border-radius: 6px; padding: 0 1ch; line-height: 22px; }
+  .col { margin-left: 1ch; width: 64ch; }
+  .haut { overflow: hidden; text-overflow: ellipsis; }
+  .barres { display: flex; justify-content: space-between; column-gap: 3ch; flex-wrap: wrap; margin-top: 2px; }
+  .jauge { height: 6px; border-radius: 3px; background: #88878066; margin-top: 3px; overflow: hidden; }
+  .jauge i { display: block; height: 100%; border-radius: 3px; }
+
+  .terminal pre { margin: 0; font: 14px/1.35 var(--mono); }
+</style>
+</head>
+<body data-theme="les-deux">
+<header class="page">
+  <h1>claude-toolbelt — la bande dans chaque situation</h1>
+  <p>Dessinée d'après <code>claude-toolbelt/hooks/register.tsx</code>, pas une capture. Bureau et VS Code : la carte, colonne fixe de 64 cases. Terminal : trois lignes, sans carte ni mascotte.</p>
+  <div class="outils">
+    <fieldset id="theme"><legend>Thème</legend>
+      <label><input type="radio" name="theme" value="les-deux" checked> Les deux</label>
+      <label><input type="radio" name="theme" value="sombre"> Sombre</label>
+      <label><input type="radio" name="theme" value="clair"> Clair</label>
+    </fieldset>
+    <fieldset id="surfaces"><legend>Surfaces</legend>
+      <label><input type="checkbox" value="bureau" checked> Bureau</label>
+      <label><input type="checkbox" value="vscode" checked> VS Code</label>
+      <label><input type="checkbox" value="terminal" checked> Terminal</label>
+    </fieldset>
+  </div>
+</header>
+<main id="situations"></main>
+
+<script>
+  const VALS = [['contexte', 45, ''], ['autocompact', 54, ''], ['5h', 78, '2h05'], ['semaine', 23, '3j']]
+  const BASE = { dossier: 'claude-toolbelt', tests: { total: 128, echecs: 1 }, session: '1h12', cache: '4min', vals: VALS, replie: false }
+  const SITUATIONS = [
+    ['Cas courant : un test en échec', 'Les tests ont été lancés, un échoue.', {}],
+    ['Tous les tests passent', 'Seule la coche verte reste.', { tests: { total: 128, echecs: 0 } }],
+    ['Tests pas encore lancés', 'Aucune commande de tests reconnue depuis le début de la session.', { tests: null }],
+    ['Nom de dossier long', 'Dossier « un-nom-de-projet-vraiment-tres-long » : coupé à 15 cases, la longueur de « claude-toolbelt ».', { dossier: 'un-nom-de-projet-vraiment-tres-long' }],
+    ['Nom long et tests pas lancés', 'Les deux cas ensemble.', { dossier: 'un-nom-de-projet-vraiment-tres-long', tests: null }],
+    ['Racine du disque', 'Session ouverte dans C:\\ ou / : pas de nom de dossier, « Utilisation » le remplace.', { dossier: null }],
+    ['Ligne du haut trop longue', '✗ 12 ✓ 1270 et une session de 12h05 dépassent les 64 cases : la fin est coupée par « … » (le terminal, sans largeur fixe, l\'affiche en entier).', { tests: { total: 1282, echecs: 12 }, session: '12h05' }],
+    ['Cache froid', 'Plus de 5 minutes sans échange : le cache de prompt a expiré.', { cache: null }],
+    ['Durée de session inconnue', 'Mesure reçue sans heure de début : seul le cache est affiché.', { session: null }],
+    ['Début de session', 'Aucun chiffre encore mesuré : pas de barres.', { tests: null, session: '0min', cache: null, vals: [] }],
+    ['Seuils orange', 'Entre 70 et 90 % : orange.', { vals: [['contexte', 72, ''], ['autocompact', 85, ''], ['5h', 88, '1h40'], ['semaine', 74, '2j']] }],
+    ['Tout dans le rouge', 'Au-delà de 90 % ; l\'autocompact peut dépasser 100 % (la barre s\'arrête au bout). Les quatre libellés font 66 cases : la dernière barre passe à la ligne sur la carte.', { vals: [['contexte', 93, ''], ['autocompact', 104, ''], ['5h', 100, '12min'], ['semaine', 96, '1j']] }],
+    ['Sans quota (clé API)', 'Pas de fenêtres 5h ni semaine : contexte et autocompact seulement.', { vals: VALS.slice(0, 2) }],
+    ['Auto-compaction coupée', 'Pas de seuil : la barre autocompact disparaît.', { vals: [VALS[0], VALS[2], VALS[3]] }],
+    ['Clé API et auto-compaction coupée', 'Une seule barre.', { vals: [VALS[0]] }],
+    ['Bande repliée', 'Après un clic sur ▾ : la ligne du haut seule.', { replie: true }],
+  ].map(([titre, desc, d]) => ({ titre, desc, ...BASE, ...d }))
+
+  const HEX = { v: '#1D9E75', o: '#BA7517', r: '#E24B4A' }
+  const coul = p => (p > 90 ? 'r' : p >= 70 ? 'o' : 'v')
+  const texte = ([l, p, f]) => `${l} ${Math.round(p)}%` + (f ? ` ↻${f}` : '')
+  const etiquette = ([l, p, f]) => `<span class="dim">${l}</span> <b class="${coul(p)}">${Math.round(p)}%</b>${f ? `<span class="dim"> ↻${f}</span>` : ''}`
+  const nom = s => (s.dossier === null ? 'Utilisation' : s.dossier.length > 15 ? `${s.dossier.slice(0, 14)}…` : s.dossier)
+  const sessionTxt = s => [s.session != null ? `session ${s.session}` : null, s.cache ? `cache ${s.cache}` : 'cache froid'].filter(Boolean).join(' · ')
+  const etat = t => (t === null ? '<span class="dim">tests pas lancés</span>'
+    : `<span class="dim">tests </span>${t.echecs > 0 ? `<b class="r">✗ ${t.echecs} </b>` : ''}<b class="v">✓ ${t.total - t.echecs}</b>`)
+  const etatTxt = t => (t === null ? 'tests pas lancés' : `tests ${t.echecs > 0 ? `✗ ${t.echecs} ` : ''}✓ ${t.total - t.echecs}`)
+  const haut = s => `<b>${nom(s)}</b><span class="dim"> · </span>${etat(s.tests)}<span class="dim"> · ${sessionTxt(s)}</span>`
+  const hautTxt = s => `${nom(s)} · ${etatTxt(s.tests)} · ${sessionTxt(s)}`
+  const fleche = s => (s.replie ? '▸' : '▾')
+  const MASC = `<svg width="56" height="40" viewBox="0 0 14 10" shape-rendering="crispEdges" role="img" aria-label="Mascotte"><g fill="#D85A30"><rect x="2" y="1" width="10" height="6"/><rect x="0" y="3" width="2" height="2"/><rect x="12" y="3" width="2" height="2"/><rect x="3" y="7" width="1" height="2"/><rect x="5" y="7" width="1" height="2"/><rect x="8" y="7" width="1" height="2"/><rect x="10" y="7" width="1" height="2"/></g><g fill="#2C2C2A"><rect x="4" y="3" width="1" height="2"/><rect x="9" y="3" width="1" height="2"/></g></svg>`
+
+  const carte = s => `<div class="carte">${MASC}<span class="fleche">${fleche(s)}</span><div class="col"><div class="haut">${haut(s)}</div>${s.replie ? '' :
+    `<div class="barres">${s.vals.map(v => `<div><div>${etiquette(v)}</div><div class="jauge" style="width:${texte(v).length}ch"><i style="width:${Math.min(v[1], 100)}%;background:${HEX[coul(v[1])]}"></i></div></div>`).join('')}</div>`}</div></div>`
+
+  // Terminal : la flèche dans sa bordure (3 lignes), 2 + 1 cases (columnGap, marginLeft), barres en ━ réparties comme space-between.
+  function terminal(s) {
+    const cadre = ['<span class="dim">╭───╮</span>', `<span class="dim">│</span> ${fleche(s)} <span class="dim">│</span>`, '<span class="dim">╰───╯</span>']
+    const g = '   '
+    if (s.replie || !s.vals.length) return [cadre[0], cadre[1] + g + haut(s), cadre[2]].join('\n')
+    const larg = s.vals.map(v => texte(v).length), somme = larg.reduce((a, b) => a + b), n = s.vals.length - 1
+    const reste = Math.max(hautTxt(s).length, somme + 3 * n) - somme
+    const ecarts = [...Array(n)].map((_, i) => Math.floor(reste / n) + (i < reste % n ? 1 : 0))
+    let l2 = '', l3 = ''
+    s.vals.forEach((v, i) => {
+      const k = Math.round((Math.min(v[1], 100) / 100) * larg[i])
+      l2 += etiquette(v)
+      l3 += `<span class="${coul(v[1])}">${'━'.repeat(k)}</span><span class="dim">${'━'.repeat(larg[i] - k)}</span>`
+      if (i < n) { l2 += ' '.repeat(ecarts[i]); l3 += ' '.repeat(ecarts[i]) }
+    })
+    return [cadre[0] + g + haut(s), cadre[1] + g + l2, cadre[2] + g + l3].join('\n')
+  }
+
+  const SURFACES = [['bureau', 'Bureau', carte], ['vscode', 'VS Code', carte], ['terminal', 'Terminal', s => `<pre>${terminal(s)}</pre>`]]
+  const THEMES = [['sombre', 'Sombre'], ['clair', 'Clair']]
+  const entete = `<thead><tr><td></td>${SURFACES.map(([id, sn]) => `<th class="${id}">${sn}</th>`).join('')}</tr></thead>`
+  document.getElementById('situations').innerHTML = SITUATIONS.map(s => `
+    <section><h2>${s.titre}</h2><p>${s.desc}</p><div class="grille"><table>${entete}<tbody>${THEMES.map(([t, tn]) =>
+      `<tr class="${t}"><th>${tn}</th>${SURFACES.map(([id, , f]) => `<td class="${id} ${t}"><div class="fond">${f(s)}</div></td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`).join('')
+
+  document.getElementById('theme').addEventListener('change', e => { document.body.dataset.theme = e.target.value })
+  document.getElementById('surfaces').addEventListener('change', e => document.body.classList.toggle(`sans-${e.target.value}`, !e.target.checked))
+</script>
+</body>
+</html>
