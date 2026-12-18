@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>claude-toolbelt — maquettes de la bande</title>
+<title>vigie — maquettes de la bande</title>
 <style>
   :root { --mono: "Cascadia Mono", Consolas, ui-monospace, monospace; --sans: system-ui, -apple-system, "Segoe UI", sans-serif; }
   * { box-sizing: border-box; }
@@ -57,8 +57,8 @@
 </head>
 <body data-theme="les-deux">
 <header class="page">
-  <h1>claude-toolbelt — la bande dans chaque situation</h1>
-  <p>Dessinée d'après <code>claude-toolbelt/hooks/register.tsx</code>, pas une capture. Bureau et VS Code : la carte, colonne fixe de 64 cases. Terminal : trois lignes, sans carte ni mascotte.</p>
+  <h1>vigie — la bande dans chaque situation</h1>
+  <p>Dessinée d'après <code>vigie/hooks/register.tsx</code>, pas une capture. Bureau et VS Code : la carte, colonne fixe de 64 cases. Terminal : trois lignes, sans carte ni mascotte.</p>
   <div class="outils">
     <fieldset id="theme"><legend>Thème</legend>
       <label><input type="radio" name="theme" value="les-deux" checked> Les deux</label>
@@ -76,12 +76,12 @@
 
 <script>
   const VALS = [['contexte', 45, ''], ['autocompact', 54, ''], ['5h', 78, '2h05'], ['semaine', 23, '3j']]
-  const BASE = { dossier: 'claude-toolbelt', tests: { total: 128, echecs: 1 }, session: '1h12', cache: '4min', vals: VALS, replie: false }
+  const BASE = { dossier: 'vigie', tests: { total: 128, echecs: 1 }, session: '1h12', cache: '4min', vals: VALS, replie: false }
   const SITUATIONS = [
     ['Cas courant : un test en échec', 'Les tests ont été lancés, un échoue.', {}],
     ['Tous les tests passent', 'Seule la coche verte reste.', { tests: { total: 128, echecs: 0 } }],
     ['Tests pas encore lancés', 'Aucune commande de tests reconnue depuis le début de la session.', { tests: null }],
-    ['Nom de dossier long', 'Dossier « un-nom-de-projet-vraiment-tres-long » : coupé à 15 cases, la longueur de « claude-toolbelt ».', { dossier: 'un-nom-de-projet-vraiment-tres-long' }],
+    ['Nom de dossier long', 'Dossier « un-nom-de-projet-vraiment-tres-long » : coupé à 15 cases.', { dossier: 'un-nom-de-projet-vraiment-tres-long' }],
     ['Nom long et tests pas lancés', 'Les deux cas ensemble.', { dossier: 'un-nom-de-projet-vraiment-tres-long', tests: null }],
     ['Racine du disque', 'Session ouverte dans C:\\ ou / : pas de nom de dossier, « Utilisation » le remplace.', { dossier: null }],
     ['Ligne du haut trop longue', '✗ 12 ✓ 1270 et une session de 12h05 dépassent les 64 cases : la fin est coupée par « … » (le terminal, sans largeur fixe, l\'affiche en entier).', { tests: { total: 1282, echecs: 12 }, session: '12h05' }],

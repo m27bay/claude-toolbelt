@@ -15,6 +15,6 @@ export type Tests = { total: number; echecs: number }
 
 declare module 'claude-code' {
   interface PluginState {
-    'claude-toolbelt': { usage: Mesure | null; tests: Tests | null; replie: boolean }
+    'vigie': { usage: Mesure | null; tests: Tests | null; replie: boolean }
   }
 }

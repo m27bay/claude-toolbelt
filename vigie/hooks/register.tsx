@@ -4,9 +4,9 @@ import type { EngineInterface, Register, RenderElement, RenderInput, SessionUsag
 import type { Mesure, Tests } from '../types'
 
 // Clé « usage » : les anciennes clés gardaient un autre format.
-const mesure = atom({ plugin: 'claude-toolbelt', key: 'usage' } as const, null)
-const tests = atom({ plugin: 'claude-toolbelt', key: 'tests' } as const, null)
-const replie = atom({ plugin: 'claude-toolbelt', key: 'replie' } as const, false)
+const mesure = atom({ plugin: 'vigie', key: 'usage' } as const, null)
+const tests = atom({ plugin: 'vigie', key: 'tests' } as const, null)
+const replie = atom({ plugin: 'vigie', key: 'replie' } as const, false)
 
 // Vert < 70, orange 70-90, rouge > 90 (comme statusline.js).
 const couleur = (p: number) => (p > 90 ? 'red' : p >= 70 ? 'yellow' : 'green')
@@ -200,7 +200,7 @@ const dessiner = async ($: EngineInterface, e: Bande, next: (e: Bande) => Promis
     const maintenant = await $.clock.now()
     // Le nom du dossier de la session ; à la racine du disque, il n'y en a pas.
     const dossier = (await $.session.cwd()).split(/[\\/]/).filter(Boolean).pop() ?? 'Utilisation'
-    // Au plus 15 cases, la longueur de « claude-toolbelt » : la carte garde sa largeur.
+    // Au plus 15 cases : la carte garde sa largeur.
     const projet = dossier.length > 15 ? `${dossier.slice(0, 14)}…` : dossier
     // `!= null` : une mesure gardée par une version précédente n'a pas ces champs.
     const session = [

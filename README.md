@@ -1,17 +1,17 @@
-# claude-toolbelt
+# vigie
 
 Marketplace de mods personnels pour Claude Code et l'app Claude.
 
 ## Installation
 
 ```
-/plugin marketplace add m27bay/claude-toolbelt
-/plugin install claude-toolbelt@claude-toolbelt
+/plugin marketplace add m27bay/vigie
+/plugin install vigie@vigie
 ```
 
 ## Plugins
 
-### claude-toolbelt
+### vigie
 
 Une bande affichée au-dessus du prompt, sur le terminal, le bureau, VS Code et mobile :
 
@@ -31,13 +31,13 @@ Les pourcentages passent du vert (< 70 %) à l'orange (70-90 %) puis au rouge (>
 
 Frameworks de tests reconnus : `unittest`, `dotnet test` (sortie anglaise ou française), `pytest`, `jest`, `vitest` et `cargo test`. Le résumé est lu dans la sortie des commandes Bash et PowerShell.
 
-Les tests du plugin sont dans [claude-toolbelt/claude-toolbelt.test.tsx](claude-toolbelt/claude-toolbelt.test.tsx).
+Les tests du plugin sont dans [vigie/vigie.test.tsx](vigie/vigie.test.tsx).
 
 ## Structure
 
 ```
 .claude-plugin/marketplace.json   déclaration du marketplace
-claude-toolbelt/                  plugin (hooks, types, tests)
+vigie/                            plugin (hooks, types, tests)
 ```
 
 ## Licence
