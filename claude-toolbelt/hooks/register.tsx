@@ -14,16 +14,26 @@ const couleur = (p: number) => (p > 90 ? 'red' : p >= 70 ? 'yellow' : 'green')
 const HEX = { green: '#1D9E75', yellow: '#BA7517', red: '#E24B4A' } as const
 const GRIS = '#88878066'
 
-const lire = (u: Pick<SessionUsage, 'context' | 'rateLimits'>): Mesure => {
-  const taux = (kind: string) => u.rateLimits.find(r => r.kind === kind)?.percentUsed ?? null
+const lire = (u: Pick<SessionUsage, 'context' | 'rateLimits' | 'promptCache'> & { startedAt?: number }): Mesure => {
+  const fenetre = (kind: string) => u.rateLimits.find(r => r.kind === kind)
   return {
     context: u.context.percent ?? null,
     tokens: u.context.tokens ?? 0,
     window: u.context.window,
     seuil: u.context.breakdown?.autoCompactThreshold ?? null,
-    h5: taux('five_hour'),
-    j7: taux('seven_day'),
+    h5: fenetre('five_hour')?.percentUsed ?? null,
+    j7: fenetre('seven_day')?.percentUsed ?? null,
+    h5Fin: fenetre('five_hour')?.resetsAt ?? null,
+    j7Fin: fenetre('seven_day')?.resetsAt ?? null,
+    debut: u.startedAt ?? null,
+    cache: u.promptCache?.isWarm ? (u.promptCache.expiresAt ?? null) : null,
   }
+}
+
+// 42min, 2h05, 3j.
+const duree = (ms: number) => {
+  const min = Math.max(0, Math.round(ms / 60_000) || 0) // une date illisible donne NaN : 0 min
+  return min < 60 ? `${min}min` : min < 1440 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${Math.round(min / 1440)}j`
 }
 // `summary` : estimation locale, aucune requête envoyée.
 const mesurer = async ($: EngineInterface) => lire(await $.session.usage({ breakdown: 'summary' }))
@@ -85,15 +95,11 @@ const noterTests = async ($: EngineInterface, commande: string, sortie: unknown)
   if (t) await update($, tests, () => t)
 }
 
-const anneau = (p: number) => {
-  const r = 7
-  const c = 2 * Math.PI * r
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="${r}" fill="none" stroke="${GRIS}" stroke-width="3"/><circle cx="10" cy="10" r="${r}" fill="none" stroke="${HEX[couleur(p)]}" stroke-width="3" stroke-dasharray="${((c * Math.min(p, 100)) / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 10 10)"/></svg>`
-}
+// Largeur démesurée et étirable : le Svg sans `width` prend celle du balisage jusqu'à la Box qui le tient, soit la longueur du texte.
+const jauge = (p: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="10000" height="6" viewBox="0 0 100 6" preserveAspectRatio="none"><rect width="100" height="6" rx="3" fill="${GRIS}"/><rect width="${Math.min(p, 100).toFixed(1)}" height="6" rx="3" fill="${HEX[couleur(p)]}"/></svg>`
 const C = '#D85A30'
 const MASCOTTE = `<svg xmlns="http://www.w3.org/2000/svg" width="56" height="40" viewBox="0 0 14 10" shape-rendering="crispEdges"><g fill="${C}"><rect x="2" y="1" width="10" height="6"/><rect x="0" y="3" width="2" height="2"/><rect x="12" y="3" width="2" height="2"/><rect x="3" y="7" width="1" height="2"/><rect x="5" y="7" width="1" height="2"/><rect x="8" y="7" width="1" height="2"/><rect x="10" y="7" width="1" height="2"/></g><g fill="#2C2C2A"><rect x="4" y="3" width="1" height="2"/><rect x="9" y="3" width="1" height="2"/></g></svg>`
-const OK = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="${HEX.green}" stroke-width="1.5"/><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="${HEX.green}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-const KO = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="${HEX.red}" stroke-width="1.5"/><path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke="${HEX.red}" stroke-width="1.5" stroke-linecap="round"/></svg>`
 
 // Journal de diagnostic (« /clear fait disparaître la bande ») : les 40 derniers faits, gardés entre sessions.
 let dessinee = false
@@ -125,9 +131,9 @@ export const register: Register = on => {
   })
 
   on('session.measure', async ($, e, next) => {
-    // session.measure ne porte pas de breakdown : on garde le dernier seuil connu.
+    // session.measure ne porte ni breakdown ni startedAt : on garde le dernier seuil et le début connus.
     const m = lire(e)
-    await update($, mesure, av => ({ ...m, seuil: av?.seuil ?? null }))
+    await update($, mesure, av => ({ ...m, seuil: av?.seuil ?? null, debut: av?.debut ?? null }))
 
     return next(e)
   })
@@ -172,52 +178,87 @@ const dessiner = async ($: EngineInterface, e: Bande, next: (e: Bande) => Promis
 
     const etat =
       t === null ? (
-        <Text dimColor>Tests pas encore lancés</Text>
-      ) : t.echecs === 0 ? (
-        <Text color="green">{t.total} tests réussis</Text>
+        <Text dimColor>tests pas lancés</Text>
       ) : (
         <Text>
-          <Text color="red" bold>{t.echecs} échec{t.echecs > 1 ? 's' : ''}</Text>
-          <Text dimColor> sur {t.total} tests</Text>
+          <Text dimColor>tests </Text>
+          {t.echecs > 0 ? <Text color="red" bold>✗ {t.echecs} </Text> : null}
+          <Text color="green" bold>✓ {t.total - t.echecs}</Text>
         </Text>
       )
-    const icone = Svg && t !== null ? <Svg source={t.echecs === 0 ? OK : KO} alt="" width={16} height={16} /> : null
+    // Barre en `cases` caractères là où le Svg n'est pas dessiné (terminal).
+    const barre = (p: number, cases: number) => {
+      const n = Math.round((Math.min(p, 100) / 100) * cases)
+      return (
+        <Text>
+          <Text color={couleur(p)}>{'━'.repeat(n)}</Text>
+          <Text dimColor>{'━'.repeat(cases - n)}</Text>
+        </Text>
+      )
+    }
+
+    const maintenant = await $.clock.now()
+    // Le nom du dossier de la session ; à la racine du disque, il n'y en a pas.
+    const dossier = (await $.session.cwd()).split(/[\\/]/).filter(Boolean).pop() ?? 'Utilisation'
+    // Au plus 15 cases, la longueur de « claude-toolbelt » : la carte garde sa largeur.
+    const projet = dossier.length > 15 ? `${dossier.slice(0, 14)}…` : dossier
+    // `!= null` : une mesure gardée par une version précédente n'a pas ces champs.
+    const session = [
+      m.debut != null ? `session ${duree(maintenant - m.debut)}` : null,
+      m.cache != null && m.cache > maintenant ? `cache ${duree(m.cache - maintenant)}` : 'cache froid',
+    ]
+      .filter(Boolean)
+      .join(' · ')
 
     const chiffres = (
       [
-        [m.context, 'contexte'],
-        [m.context !== null && m.seuil ? (m.tokens / m.seuil) * 100 : null, 'autocompact'],
-        [m.h5, '5 heures'],
-        [m.j7, 'semaine'],
+        [m.context, 'contexte', null],
+        [m.context !== null && m.seuil ? (m.tokens / m.seuil) * 100 : null, 'autocompact', null],
+        [m.h5, '5h', m.h5Fin],
+        [m.j7, 'semaine', m.j7Fin],
       ] as const
-    ).flatMap(([p, lbl]) =>
-      p === null
-        ? []
-        : [
-            <Box key={lbl} columnGap={1} alignItems="center">
-              {Svg && !terminal ? <Svg source={anneau(p)} alt="" width={20} height={20} /> : null}
-              <Text>
-                <Text color={couleur(p)} bold>{Math.round(p)}%</Text> {lbl}
-              </Text>
-            </Box>,
-          ],
-    )
+    ).flatMap(([p, lbl, fin]) => {
+      if (p === null) return []
+      const reset = fin != null ? ` ↻${duree(Date.parse(fin) - maintenant)}` : ''
+      // Chasse fixe partout : un caractère, une case ; la barre fait la longueur du texte.
+      const cases = `${lbl} ${Math.round(p)}%${reset}`.length
+      return [
+        <Box key={lbl} flexDirection="column">
+          <Text>
+            <Text dimColor>{lbl}</Text> <Text color={couleur(p)} bold>{Math.round(p)}%</Text>
+            {reset ? <Text dimColor>{reset}</Text> : null}
+          </Text>
+          {Svg && !terminal ? (
+            <Box width={cases}>
+              <Svg source={jauge(p)} alt="" height={6} />
+            </Box>
+          ) : (
+            barre(p, cases)
+          )}
+        </Box>,
+      ]
+    })
 
     return (
-      <Box columnGap={2} alignItems="center">
+      // Hors terminal : carte arrondie (là, la bordure coûterait 2 des 3 lignes de la bande) et chasse fixe, comme le terminal.
+      <Box columnGap={2} alignItems="center" {...(terminal ? {} : { borderStyle: 'round', borderDimColor: true, paddingLeft: 1, paddingRight: 3, mono: true, alignSelf: 'flex-start' })}>
         {Svg && !terminal ? <Svg source={MASCOTTE} alt="Mascotte" width={56} height={40} /> : null}
-        <Button
-          key="replier"
-          label={estReplie ? '▸' : '▾'}
-          onPress={() => update($, replie, v => !v)}
-        />
-        <Box flexDirection="column">
-          <Box columnGap={1} alignItems="center">
-            <Text bold>Utilisation</Text>
-            {terminal ? null : icone}
-            {etat}
+        {/* Bouton-carte sans chrome : le contour est celui de la Box. */}
+        <Button key="replier" plain label={estReplie ? 'Déplier' : 'Replier'} onPress={() => update($, replie, v => !v)}>
+          <Box borderStyle="round" borderDimColor paddingX={1}>
+            <Text>{estReplie ? '▸' : '▾'}</Text>
           </Box>
-          {estReplie ? null : <Box columnGap={3} flexWrap="wrap">{chiffres}</Box>}
+        </Button>
+        {/* Largeur fixe hors terminal : 64 cases tiennent un nom de 15 et le reste du haut ; les barres s'y répartissent. */}
+        <Box flexDirection="column" marginLeft={1} {...(terminal ? {} : { width: 64 })}>
+          {/* Un seul Text : le même espace autour de chaque point ; coupé plutôt que replié s'il déborde. */}
+          <Text wrap="truncate-end">
+            <Text bold>{projet}</Text>
+            <Text dimColor> · </Text>
+            {etat}
+            <Text dimColor> · {session}</Text>
+          </Text>
+          {estReplie ? null : <Box columnGap={3} flexWrap="wrap" justifyContent="space-between">{chiffres}</Box>}
         </Box>
       </Box>
     )
