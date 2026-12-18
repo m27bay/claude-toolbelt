@@ -20,10 +20,13 @@ const lire = (u: Pick<SessionUsage, 'context' | 'rateLimits'>): Mesure => {
     context: u.context.percent ?? null,
     tokens: u.context.tokens ?? 0,
     window: u.context.window,
+    seuil: u.context.breakdown?.autoCompactThreshold ?? null,
     h5: taux('five_hour'),
     j7: taux('seven_day'),
   }
 }
+// `summary` : estimation locale, aucune requête envoyée.
+const mesurer = async ($: EngineInterface) => lire(await $.session.usage({ breakdown: 'summary' }))
 
 const compte = (s: string, mot: string) => Number(new RegExp(`(\\d+) ${mot}`).exec(s)?.[1] ?? 0)
 
@@ -106,7 +109,7 @@ export const register: Register = on => {
     dessinee = false
     void noter($, `session.start ${e.surface}`)
     const tic = async () => {
-      const m = lire(await $.session.usage())
+      const m = await mesurer($)
       await update($, mesure, () => m)
     }
     await tic()
@@ -122,8 +125,9 @@ export const register: Register = on => {
   })
 
   on('session.measure', async ($, e, next) => {
+    // session.measure ne porte pas de breakdown : on garde le dernier seuil connu.
     const m = lire(e)
-    await update($, mesure, () => m)
+    await update($, mesure, av => ({ ...m, seuil: av?.seuil ?? null }))
 
     return next(e)
   })
@@ -157,7 +161,7 @@ const dessiner = async ($: EngineInterface, e: Bande, next: (e: Bande) => Promis
   {
     if (e.props.hasSurvey) return next(e)
     // Après un /clear, $.state repart vide et session.start ne revient pas : on relit l'usage.
-    const m = (await read($, mesure)) ?? lire(await $.session.usage())
+    const m = (await read($, mesure)) ?? (await mesurer($))
 
     const t = await read($, tests)
     const estReplie = await read($, replie)
@@ -182,6 +186,7 @@ const dessiner = async ($: EngineInterface, e: Bande, next: (e: Bande) => Promis
     const chiffres = (
       [
         [m.context, 'contexte'],
+        [m.context !== null && m.seuil ? (m.tokens / m.seuil) * 100 : null, 'autocompact'],
         [m.h5, '5 heures'],
         [m.j7, 'semaine'],
       ] as const
