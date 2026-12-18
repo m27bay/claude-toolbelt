@@ -1,5 +1,5 @@
 {
-  "name": "claude-toolbelt",
+  "name": "vigie",
   "owner": { "name": "m27bay" },
-  "plugins": [{ "name": "claude-toolbelt", "source": "./claude-toolbelt" }]
+  "plugins": [{ "name": "vigie", "source": "./vigie" }]
 }
